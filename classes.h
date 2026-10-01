@@ -306,8 +306,11 @@ struct Stream
     BytesArray cgi_headers;
     BytesArray send_data;
     BytesArray post_data;
-    BytesArray rst_stream;
     BytesArray frame_win_update;
+
+    BytesArray rst_stream;
+    bool recv_rst_stream;
+    bool send_rst_stream;
 
     int resp_status;
     const char *resp_content_type;
@@ -319,11 +322,8 @@ struct Stream
 
     SOURCE_DATA source_data;
     int fd;
-
     long long send_bytes;
 
-    bool recv_rst_stream;
-    bool send_rst_stream;
     bool create_headers;
     bool send_headers;
 

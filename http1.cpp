@@ -244,6 +244,16 @@ int EventHandlerClass::http1_worker(Connect *c, int revents)
             {
                 //print_err(c, "<%s:%d> set_response()=%d\n", __func__, __LINE__, ret);
                 c->h1->connKeepAlive = false;
+                if (ret == -RS413)
+                {
+                    if (c->h1->resp.post_content_len > 0)
+                    {
+                        c->h1->con_status = READ_POSTDATA;
+                        c->h1->resp.resp_status = RS413;
+                        return 0;
+                    }
+                }
+
                 c->err = ret;
                 http1_end_request(c);
                 return -1;
@@ -995,6 +1005,14 @@ int read_post_data(Connect *c)
     }
 
     c->h1->resp.post_content_len -= ret;
+    if (c->h1->resp.resp_status == RS413)
+    {
+        if (c->h1->resp.post_content_len <= 0)
+            return -RS413;
+        else
+            return 1;
+    }
+
     if ((c->h1->resp.cgi_type == PHPFPM) || (c->h1->resp.cgi_type == FASTCGI))
     {
         char s[8];

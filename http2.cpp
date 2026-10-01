@@ -657,10 +657,10 @@ int EventHandlerClass::http2_connection(Connect *c)
     {
         ERR_clear_error();
         char buf[256];
-        int err = SSL_read(c->tls.ssl, buf, sizeof(buf));
-        if (err <= 0)
+        int ret = SSL_read(c->tls.ssl, buf, sizeof(buf));
+        if (ret <= 0)
         {
-            c->tls.err = SSL_get_error(c->tls.ssl, err);
+            c->tls.err = SSL_get_error(c->tls.ssl, ret);
             if (c->tls.err == SSL_ERROR_WANT_READ)
             {
                 c->tls.poll_events = POLLIN;
@@ -679,7 +679,7 @@ int EventHandlerClass::http2_connection(Connect *c)
         }
         else
         {
-            print_err(c, "<%s:%d> SSL_SHUTDOWN: SSL_read()=%d\n", __func__, __LINE__, err);
+            print_err(c, "<%s:%d> SSL_SHUTDOWN: SSL_read()=%d, pending=%d\n", __func__, __LINE__, ret, SSL_pending(c->tls.ssl));
             c->client_timer = 0;
             c->tls.shutdown_timer = 0;
             //if (conf->PrintDebugMsg)
@@ -873,9 +873,11 @@ int EventHandlerClass::parse_frame(Connect *c)
         {
             print_err(c, "<%s:%d> recv DATA: Error list.get(id=%d), h2.body.size()=%d, flag=%d \n", __func__, __LINE__,
                             c->h2->id, c->h2->body.size(), (int)c->h2->header[4]);
-            set_frame_goaway(c, INTERNAL_ERROR);
             return 0;
         }
+
+        if (resp->resp_status == RS413)
+            return 0;
 
         int post_data_size = resp->post_data.size();
         if (post_data_size > 262144)
@@ -1249,13 +1251,12 @@ int EventHandlerClass::send_frame_headers(Connect *c, Stream *resp)
             }
         }
 
+        if (conf->PrintDebugMsg)
+            c->h2->parse(resp, &resp->headers, false);
         c->client_timer = 0;
         resp->headers.inc_offset(ret);
         if (resp->headers.size_remain())
             return ERR_TRY_AGAIN;
-
-        if (conf->PrintDebugMsg)
-            c->h2->parse(resp, &resp->headers, false);
 
         resp->send_headers = true;
         if ((resp->headers.get_byte(4) & FLAG_END_STREAM) || resp->recv_rst_stream)
@@ -1334,17 +1335,19 @@ int EventHandlerClass::send_frame_data(Connect *c, Stream *resp)
         c->h2->connect_window_size -= (resp->send_data.size() - 9);
     }
 
-    if ((resp->httpMethod == M_POST) &&(resp->resp_status >= RS400))
-    {
-        set_frame_goaway(c, CANCEL);
-    }
-
     if ((resp->send_data.get_byte(4) & FLAG_END_STREAM) || resp->recv_rst_stream)
     {
         if (conf->PrintDebugMsg)
         {
             print_err(resp, "~ send DATA: %d, flag=0x%02X, %lld, %ld/%ld, id=%d \n", ret, resp->send_data.get_byte(4),
                         resp->send_bytes, c->h2->connect_window_size, resp->stream_window_size, resp->id);
+        }
+
+        if ((resp->httpMethod == M_POST) &&(resp->resp_status >= RS400))
+        {
+            resp->send_data.init();
+            set_rst_stream(c, resp, CANCEL);
+            return 0;
         }
 
         print_log(c, resp);
@@ -1489,7 +1492,6 @@ int EventHandlerClass::send_frame_rststream(Connect *c, Stream *resp)
     resp->rst_stream.inc_offset(ret);
     if (resp->rst_stream.size_remain())
         return ERR_TRY_AGAIN;
-    resp->resp_status = 0;
     resp->referer = "send frame RST_STREAM";
     print_log(c, resp);
     http2_end_request(c->h2, resp->id);

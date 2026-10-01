@@ -88,6 +88,7 @@ static int create_index_html(Connect *c, vector<string>& list, int num_files, co
             "<html>\r\n"
             " <head>\r\n"
             "  <meta charset=\"UTF-8\">\r\n"
+            "  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\r\n"
             "  <title>Index of ");
     html->strcat(uri);
     html->strcat("</title>\r\n"
