@@ -315,10 +315,10 @@ int EventHandlerClass::fcgi_worker_(Connect* c, Stream *resp, int cgi_ind_poll)
             return 0;
         }
 
+        resp->cgi.timer = 0;
         resp->post_data.inc_offset(ret);
         if (resp->post_data.size_remain() == 0)
         {
-            resp->cgi.timer = 0;
             resp->post_data.init();
             if (resp->post_content_len <= 0)
             {
@@ -407,7 +407,7 @@ int EventHandlerClass::fcgi_stdout(Connect *c, Stream *s, int fd)
                 return -1;
             }
 
-            s->cgi.timer = time(NULL);
+            s->cgi.timer = 0;
             s->cgi.fcgiPaddingLen -= ret;
             if (s->cgi.fcgiPaddingLen > 0)
             {
@@ -425,7 +425,8 @@ int EventHandlerClass::fcgi_stdout(Connect *c, Stream *s, int fd)
 			}
             return -1;
         }
-        
+
+        s->cgi.timer = 0;
         s->cgi.fcgi_type = buf[1];
         s->cgi.fcgiContentLen = ((unsigned char)buf[4]<<8) | (unsigned char)buf[5];
         s->cgi.fcgiPaddingLen = (unsigned char)buf[6];
@@ -451,7 +452,6 @@ int EventHandlerClass::fcgi_stdout(Connect *c, Stream *s, int fd)
     }
 
 	char buf[16384];
-	//char buf[256];
 	int num_read = s->cgi.fcgiContentLen;
 	if (num_read > (int)sizeof(buf))
 		num_read = sizeof(buf);
@@ -459,7 +459,7 @@ int EventHandlerClass::fcgi_stdout(Connect *c, Stream *s, int fd)
 	int ret = read(fd, buf, num_read);
 	if (ret > 0)
 	{
-		s->cgi.timer = time(NULL);
+		s->cgi.timer = 0;
 		s->cgi.fcgiContentLen -= ret;
 		switch (s->cgi.fcgi_type)
 		{

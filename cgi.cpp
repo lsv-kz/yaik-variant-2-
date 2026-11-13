@@ -478,6 +478,7 @@ void EventHandlerClass::http2_get_cgi_headers(Connect* c, Stream *resp)
     }
     else if (ret == 0)
     {
+        print_err(resp, "<%s:%d> cgi_parse_headers() = 0\n", __func__, __LINE__);
         return;
     }
 
@@ -670,28 +671,10 @@ int cgi_parse_headers(Connect* c, Stream *resp, bool lower_case)
 int EventHandlerClass::cgi_worker_(Connect *c, Stream *resp, int cgi_ind_poll)
 {
     int revents = poll_fd[cgi_ind_poll].revents;
-    int events = poll_fd[cgi_ind_poll].events;
     int fd = poll_fd[cgi_ind_poll].fd;
 
     if (resp->cgi_status == CGI_STDIN)
     {
-        if (resp->cgi_type <= PHPCGI)
-        {
-            if (resp->cgi.to_script != fd)
-            {
-                print_err(resp, "<%s:%d> Error cgi.to_script=%d, fd=%d\n", __func__, __LINE__, resp->cgi.to_script, fd);
-                return RS500;
-            }
-        }
-        else
-        {
-            if (resp->cgi.fd != fd)
-            {
-                print_err(resp, "<%s:%d> Error cgi.fd=%d, fd=%d, 0x%02X\n", __func__, __LINE__, resp->cgi.fd, fd, revents);
-                return RS502;
-            }
-        }
-
         if (revents == POLLOUT)
         {
             int ret = cgi_stdin(resp, fd);
@@ -716,8 +699,8 @@ int EventHandlerClass::cgi_worker_(Connect *c, Stream *resp, int cgi_ind_poll)
         }
         else if (revents)
         {
-            print_err(resp, "<%s:%d> Error events/revents=0x%02X/0x%02X, fd=%d\n", __func__, __LINE__,
-                    events, revents, fd);
+            print_err(resp, "<%s:%d> Error revents=0x%02X, fd=%d\n", __func__, __LINE__,
+                    revents, fd);
             return  RS502;
         }
     }
@@ -725,25 +708,6 @@ int EventHandlerClass::cgi_worker_(Connect *c, Stream *resp, int cgi_ind_poll)
     {
         if (resp->buf.size() && resp->create_headers)
             return 0;
-        if (resp->cgi_type <= PHPCGI)
-        {
-            if (resp->cgi.from_script != fd)
-            {
-                print_err(resp, "<%s:%d> Error cgi.from_script=%d, fd=%d, 0x%02X\n", __func__, __LINE__,
-                                        resp->cgi.from_script, fd, revents);
-                return  RS502;
-            }
-        }
-        else
-        {
-            if (resp->cgi.fd != fd)
-            {
-                print_err(resp, "<%s:%d> Error cgi.fd=%d, fd=%d, 0x%02X\n", __func__, __LINE__,
-                                        resp->cgi.fd, fd, revents);
-                return RS502;
-            }
-        }
-
         if (revents & POLLIN)
         {
             if (c->Protocol == P_HTTP2)

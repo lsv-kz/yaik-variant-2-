@@ -33,7 +33,7 @@ int alpn_select_proto_cb(SSL *ssl, const unsigned char **out, unsigned char *out
             {
                 *out = (unsigned char *)&in[j + 1];
                 *outlen = in[j];
-                hex_print_stderr(__func__, __LINE__, &proto_alpn[i], in[j] + 1);
+                //hex_print_stderr(__func__, __LINE__, &proto_alpn[i], in[j] + 1);
                 return SSL_TLSEXT_ERR_OK;
             }
         }

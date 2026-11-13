@@ -514,8 +514,8 @@ int create_secure_connect(SecureAccept *s, unsigned long *allConn)
     c->tls.err = 0;
     c->tls.ssl = s->ssl;
     c->client_timer = 0;
-    if (s->Protocol == P_HTTP2)
-        printf("[%lu]-[%s] New http/2 connection\n", c->numConn, log_time().c_str());
+    //if (s->Protocol == P_HTTP2)
+    //    printf("[%lu]-[%s] New http/2 connection\n", c->numConn, log_time().c_str());
     push_wait_list(c);
 
     return 0;

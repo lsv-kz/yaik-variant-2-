@@ -135,6 +135,12 @@ void print_err(Connect *con, const char *format, ...)
     str.logtimecat();
     str.ncat("] - [", 5);
     str.cat_int(con->numConn);
+    if (con->Protocol == P_HTTP1)
+    {
+        str.ncat("/", 1);
+        str.cat_int(con->numReq);
+    }
+
     str.ncat("] ", 2);
     str.strcat(buf);
     if (n >= (int)sizeof(buf))

@@ -8,8 +8,6 @@
 #include <cstring>
 #include <cassert>
 #include <climits>
-#include <iomanip>
-#include <vector>
 
 #include <mutex>
 #include <thread>
@@ -26,7 +24,6 @@
 #include <poll.h>
 #include <sys/select.h>
 #include <sys/ioctl.h>
-#include <dirent.h>
 #include <fcntl.h>
 #include <pwd.h>
 #include <grp.h>
@@ -65,22 +62,20 @@ int create_response_headers(Connect *c);
 int send_message(Connect *c, const char *msg);
 int read_post_data(Connect *c);
 const char *http1_status_response(int st);
-//------------------------ http1_cgi.cpp -------------------------------
+//-------------------------- cgi.cpp -----------------------------------
 void kill_chld(pid_t pid);
 const char *get_script_name(const char *name);
 const char *base_name(const char *path);
 int cgi_set_size_chunk(BytesArray *ba);
 int cgi_parse_headers(Connect* c, Stream *resp, bool lower_case);
-//------------------------ http1_fcgi.cpp ------------------------------
+int is_cgi(Stream *resp);
+//-------------------------- fcgi.cpp ----------------------------------
 void fcgi_set_header(BytesArray* ba, unsigned char type);
 void fcgi_set_header(BytesArray* ba, int offset, unsigned char type);
 void fcgi_set_header(char *s, unsigned char type, int dataLen);
 int fcgi_create_connect(Connect *c, Stream *r);
-//------------------------ http2_cgi.cpp -------------------------------
-int is_cgi(Stream *resp);
-//------------------------ http2_fcgi.cpp ------------------------------
 int fcgi_create_params(Connect *c, Stream *r);
-//------------------------ scgi.cpp-------------------------------
+//-------------------------- scgi.cpp-----------------------------------
 int scgi_create_connect(Connect *c, Stream *r);
 //-------------------------- config.cpp --------------------------------
 int read_conf_file(const char *path_conf);

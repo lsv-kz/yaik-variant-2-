@@ -98,7 +98,7 @@ public:
     int TimeoutPoll;
     int TimeoutCGI;
 
-    long int ClientMaxBodySize;
+    long long ClientMaxBodySize;
 
     bool ShowMediaFiles;
 
@@ -274,16 +274,16 @@ struct Stream
     Stream *prev;
     Stream *next;
 
-    unsigned long numConn;
-    unsigned long numReq;
+    unsigned long numConn = 0;
+    unsigned long numReq = 1;
 
-    VHost *vhost;
+    VHost *vhost = NULL;
 
-    int id;
+    int id = 0;
     HTTP2_FRAME_TYPE type;
     int flags;
 
-    HTTP_METHOD httpMethod;
+    HTTP_METHOD httpMethod = M_NULL;
 
     std::string path;
     std::string decode_path;
@@ -291,8 +291,8 @@ struct Stream
     std::string query_string;
     std::string decode_query_string;
 
-    char *clean_decode_path;
-    int clean_decode_path_size;
+    char *clean_decode_path = NULL;
+    int clean_decode_path_size = 0;
 
     std::string host;
     std::string user_agent;
@@ -309,65 +309,55 @@ struct Stream
     BytesArray frame_win_update;
 
     BytesArray rst_stream;
-    bool recv_rst_stream;
-    bool send_rst_stream;
+    bool recv_rst_stream = false;
+    bool set_rst_stream = false;
 
-    int resp_status;
-    const char *resp_content_type;
-    long long resp_content_len;
-    long long post_content_len;
-    long long file_size;
-    long long offset;
-    long stream_window_size;
+    bool recv_flag_end_stream = false;
+    bool send_flag_end_stream = false;
 
-    SOURCE_DATA source_data;
-    int fd;
-    long long send_bytes;
+    int resp_status = 0;
+    const char *resp_content_type = NULL;
+    long long resp_content_len = -1;
+    long long post_content_len = 0;
+    long long file_size = 0;
+    long long offset = 0;
+    long stream_window_size = 0;
 
-    bool create_headers;
-    bool send_headers;
+    SOURCE_DATA source_data = NO_SOURCE;
+    int fd = -1;
+    long long send_bytes = 0;
+
+    bool create_headers = false;
+    bool send_headers = false;
 
     CGI_TYPE cgi_type;
-    CGI_STATUS cgi_status;
+    CGI_STATUS cgi_status = NO_CGI;
 
     struct
     {
-        bool start;
-        bool end;
+        bool start = false;
+        bool end = false;
 
-        time_t timer;
+        time_t timer = 0;
 
         pid_t pid;
         std::string path;
-        int to_script;
-        int from_script;
+        int to_script = -1;
+        int from_script = -1;
 
-        const std::string *socket;
-        int fd;
-        int i_param;
-        int size_par;
-        int fcgi_type;
-        int fcgiContentLen;
-        int fcgiPaddingLen;
+        const std::string *socket = NULL;
+        int fd = -1;
+        int fcgi_type = 0;
+        int fcgiContentLen = 0;
+        int fcgiPaddingLen = 0;
         //-----------------------
-        long window_update;
-        long window_size;
+        long window_update = 0;
+        long window_size = 65535;
     } cgi;
 
     Stream()
     {
-        vhost = NULL;
-        init();
-        numConn = 0;
-        numReq = 1;
-        id = 0;
-        clean_decode_path = NULL;
-        clean_decode_path_size = 0;
-        stream_window_size = 0;
-        recv_rst_stream = send_rst_stream = false;
-        create_headers = send_headers = false;
-        cgi.window_update = 0;
-        cgi.window_size = 65535;
+        ;
     }
 
     ~Stream()
@@ -404,6 +394,12 @@ struct Stream
         {
             close(cgi.from_script);
             cgi.from_script = -1;
+        }
+
+        if (!(recv_flag_end_stream && (send_flag_end_stream || set_rst_stream)) && (id > 0))
+        {
+            print_err("%lu/%lu<%s:%d> !!! recv_flag_end_stream=%d, send_flag_end_stream=%d, set_rst_stream=%d, id=%d \n",
+                        numConn, numReq, __func__, __LINE__, recv_flag_end_stream, send_flag_end_stream, set_rst_stream, id);
         }
     }
 
@@ -720,17 +716,17 @@ class EventHandlerClass
     void http2_set_poll(Connect *c);
     int http2_poll(Connect *c, int);
 
-    int cgi_worker_(Connect *c, Stream *s, int cgi_ind_poll);
-    void cgi_worker(Connect *c, Stream *s, int cgi_ind_poll);
+    int cgi_worker_(Connect *c, Stream *s, int cgi_poll_ind);
+    void cgi_worker(Connect *c, Stream *s, int cgi_poll_ind);
     int cgi_create_proc(Connect *c, Stream *s);
     int cgi_fork(Connect *c, Stream *s, int* serv_cgi, int* cgi_serv);
     int cgi_stdin(Stream *s, int fd);
     int cgi_stdout(Connect *c, Stream *s, int fd, int buf_size);
 
-    int scgi_worker(Connect *c, Stream *s, int i);
+    int scgi_send_params(Connect *c, Stream *s, int cgi_poll_ind);
 
-    int fcgi_worker_(Connect* c, Stream *s, int cgi_ind_poll);
-    void fcgi_worker(Connect *c, Stream *s, int cgi_ind_poll);
+    int fcgi_worker_(Connect* c, Stream *s, int cgi_poll_ind);
+    void fcgi_worker(Connect *c, Stream *s, int cgi_poll_ind);
     int fcgi_stdout(Connect *c, Stream *s, int fd);
 
     void http1_get_cgi_headers(Connect *c);

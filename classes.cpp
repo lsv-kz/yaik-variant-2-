@@ -353,7 +353,12 @@ int http2::parse(Stream *r, BytesArray *ba, bool get_headers)
             else if (name == ":path")
                 r->path = val;
             else if (name == "host")
+            {
+                size_t i = val.find(':');
+                if (i != std::string::npos)
+                    val.erase(i);
                 r->host = val;
+            }
             else if (name == "user-agent")
                 r->user_agent = val;
             else if (name == "referer")
@@ -365,7 +370,12 @@ int http2::parse(Stream *r, BytesArray *ba, bool get_headers)
                 r->range = val;
             }
             else if (name == ":authority")
+            {
+                size_t i = val.find(':');
+                if (i != std::string::npos)
+                    val.erase(i);
                 r->host = val;
+            }
             else if (name == "content-length")
             {
                 r->sReqContentLen = val;

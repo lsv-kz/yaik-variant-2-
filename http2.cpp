@@ -153,7 +153,7 @@ void set_frame_goaway(Connect *c, HTTP2_ERRORS error)
 //======================================================================
 void set_rst_stream(Connect *c, Stream *resp, HTTP2_ERRORS error)
 {
-    resp->send_rst_stream = true;
+    resp->set_rst_stream = true;
     char s[] = "\0\0\4\3\0\0\0\0\0"
                 "\0\0\0\0";
     int id = resp->id;
@@ -211,15 +211,15 @@ static int set_frame_data(Connect *c, Stream *resp)
 
         if (resp->buf.size_remain())
         {
-            unsigned int len = resp->buf.size_remain();
-            if (len > c->h2->HTTP2_SendBufSize)
-                len = c->h2->HTTP2_SendBufSize;
-            if (len > min_window_size)
-                len = min_window_size;
+            data_len = resp->buf.size_remain();
+            if (data_len > c->h2->HTTP2_SendBufSize)
+                data_len = c->h2->HTTP2_SendBufSize;
+            if (data_len > min_window_size)
+                data_len = min_window_size;
 
-            set_header_frame_data(resp, len, 0);
-            resp->send_data.ncat(resp->buf.ptr_remain(), len);
-            resp->buf.inc_offset(len);
+            set_header_frame_data(resp, data_len, 0);
+            resp->send_data.ncat(resp->buf.ptr_remain(), data_len);
+            resp->buf.inc_offset(data_len);
             if (resp->buf.size_remain() == 0)
                 resp->buf.init();
         }
@@ -276,22 +276,15 @@ static int set_frame_data(Connect *c, Stream *resp)
         }
         else if (resp->source_data == DIRECTORY)
         {
-            if (resp->resp_content_len > c->h2->HTTP2_SendBufSize)
+            data_len = resp->buf.size_remain();
+            if (data_len > c->h2->HTTP2_SendBufSize)
                 data_len = c->h2->HTTP2_SendBufSize;
-            else
-                data_len = (int)resp->resp_content_len;
-
             if (data_len > min_window_size)
                 data_len = min_window_size;
 
-            if ((resp->buf.get_offset() + data_len) > resp->buf.size())
-            {
-                print_err(resp, "<%s:%d> Error\n", __func__, __LINE__);
-                return -1;
-            }
-
-            resp->resp_content_len -= data_len;
-            int flag = (resp->resp_content_len > 0) ? 0 : FLAG_END_STREAM;
+            int flag = 0;
+            if (resp->buf.size_remain() == data_len)
+                flag = FLAG_END_STREAM;
             set_header_frame_data(resp, data_len, flag);
             resp->send_data.ncat(resp->buf.ptr_remain(), data_len);
             resp->buf.inc_offset(data_len);
@@ -431,6 +424,12 @@ static int set_response(Connect *c, Stream *resp)
 
     if (resp->source_data == FROM_FILE)
     {
+        if (resp->httpMethod == M_POST)
+        {
+            set_error_message(c, resp, RS405);
+            return 0;
+        }
+
         resp->file_size = (long long)file_size(path.c_str());
         if (resp->file_size < 0)
         {
@@ -515,6 +514,12 @@ static int set_response(Connect *c, Stream *resp)
     }
     else if (resp->source_data == DIRECTORY)
     {
+        if (resp->httpMethod == M_POST)
+        {
+            set_error_message(c, resp, RS405);
+            return 0;
+        }
+
         if (resp->clean_decode_path[strlen(resp->clean_decode_path) - 1] != '/')
         {
             resp->path.insert(path_len, "/");
@@ -556,11 +561,15 @@ static int set_response(Connect *c, Stream *resp)
         add_header(resp->headers, 54, conf->ServerSoftware.c_str());    // "server"
         add_header(resp->headers, 33, get_time().c_str());              // "date"
         add_header(resp->headers, 31, "text/html;charset=UTF-8");       // "content-type"
+        char s[128];
+        snprintf(s, sizeof(s), "%lld", resp->resp_content_len);
+        add_header(resp->headers, 28, s);                               // "content-length"
         add_header(resp->headers, 24, "no-cache, no-store, must-revalidate");// "cache-control"
         resp->create_headers = true;
 
         if (resp->httpMethod == M_HEAD)
         {
+            resp->buf.init();
             char flag = resp->headers.get_byte(4);
             resp->headers.set_byte(flag | FLAG_END_STREAM, 4);
         }
@@ -736,6 +745,7 @@ int EventHandlerClass::recv_frame_(Connect *c)
             return ret;
         }
 
+        c->client_timer = 0;
         c->h2->header_len += ret;
         if (c->h2->header_len == 9)
         {
@@ -746,7 +756,11 @@ int EventHandlerClass::recv_frame_(Connect *c)
             c->h2->id = (((unsigned char)c->h2->header[5] & 0x7f)<<16) + ((unsigned char)c->h2->header[6]<<16) +
                 ((unsigned char)c->h2->header[7]<<8) + (unsigned char)c->h2->header[8];
             if (conf->PrintDebugMsg)
+            {
                 hex_print_stderr(__func__, __LINE__, c->h2->header, 9);
+                print_err(c, "<%s:%d> stream: %d, %s\n", __func__, __LINE__, c->h2->id, get_str_frame_type(c->h2->type));
+            }
+
             if (c->h2->body_len > conf->HTTP2_RecvBufSize)
             {
                 print_err(c, "<%s:%d> Error frame size: %d\n", __func__, __LINE__, c->h2->body_len + 9);
@@ -781,6 +795,7 @@ int EventHandlerClass::recv_frame_(Connect *c)
             return ret;
         }
 
+        c->client_timer = 0;
         c->h2->body.ncat(buf, ret);
         c->h2->body_len -= ret;
         if (c->h2->body_len == 0)
@@ -800,7 +815,6 @@ int EventHandlerClass::parse_frame(Connect *c)
 {
     if (c->h2->type == SETTINGS)
     {
-        c->client_timer = 0;
         if (conf->PrintDebugMsg)
             hex_print_stderr("recv SETTINGS", __LINE__, c->h2->body.ptr(), c->h2->body.size());
         if (c->h2->body.size())
@@ -867,7 +881,6 @@ int EventHandlerClass::parse_frame(Connect *c)
     }
     else if (c->h2->type == DATA)
     {
-        c->client_timer = 0;
         Stream *resp = c->h2->get(c->h2->id);
         if (!resp)
         {
@@ -875,6 +888,9 @@ int EventHandlerClass::parse_frame(Connect *c)
                             c->h2->id, c->h2->body.size(), (int)c->h2->header[4]);
             return 0;
         }
+
+        if (resp->set_rst_stream)
+            return 0;
 
         if (resp->resp_status == RS413)
             return 0;
@@ -888,7 +904,12 @@ int EventHandlerClass::parse_frame(Connect *c)
             return 0;
         }
 
-        if ((c->h2->body.size() == 0) && (c->h2->header[4] == FLAG_END_STREAM))
+        if (c->h2->flags & FLAG_END_STREAM)
+        {
+            resp->recv_flag_end_stream = true;
+        }
+
+        if ((c->h2->body.size() == 0) && (c->h2->flags == FLAG_END_STREAM))
         {
             if (resp->cgi_type <= PHPCGI)
             {
@@ -934,7 +955,7 @@ int EventHandlerClass::parse_frame(Connect *c)
             if (body_len)
             {
                 resp->post_data.ncat(p_buf, body_len);
-                if (c->h2->header[4] & FLAG_END_STREAM)
+                if (c->h2->flags & FLAG_END_STREAM)
                 {
                     resp->post_data.ncat("\1\5\0\1\0\0\0\0", 8);
                     resp->post_content_len = -1; // end post data
@@ -955,7 +976,6 @@ int EventHandlerClass::parse_frame(Connect *c)
     {
         if (conf->PrintDebugMsg)
             hex_print_stderr(__func__, __LINE__, c->h2->body.ptr(), c->h2->body.size());
-        c->client_timer = 0;
         Stream *resp = c->h2->new_stream(c->numConn, c->numReq);
         c->numReq++;
         if (resp == NULL)
@@ -966,6 +986,7 @@ int EventHandlerClass::parse_frame(Connect *c)
 
         if (c->h2->flags & FLAG_END_HEADERS)
         {
+            resp->recv_flag_end_stream = true;
             set_response(c, resp);
             if (conf->PrintDebugMsg)
                 print_err(resp, "\"%s\" new request headers.size=%d, id=%d \n", resp->decode_path.c_str(), resp->headers.size(), resp->id);
@@ -1004,7 +1025,6 @@ int EventHandlerClass::parse_frame(Connect *c)
     }
     else if (c->h2->type == RST_STREAM)
     {
-        c->client_timer = 0;
         print_err(c, "recv RST_STREAM [%s] id=%d \n", get_http2_error(c->h2->body.get_byte(3)), c->h2->id);
         if (c->h2->id == 0)
         {
@@ -1036,7 +1056,6 @@ int EventHandlerClass::parse_frame(Connect *c)
     }
     else if (c->h2->type == WINDOW_UPDATE)
     {
-        c->client_timer = 0;
         long n = 0;
         n += (c->h2->body.get_byte(3));
         n += (c->h2->body.get_byte(2)<<8);
@@ -1070,13 +1089,11 @@ int EventHandlerClass::parse_frame(Connect *c)
     }
     else if (c->h2->type == PRIORITY)
     {
-        c->client_timer = 0;
         if (conf->PrintDebugMsg)
             print_err(c, "<%s:%d> PRIORITY id=%d \n", __func__, __LINE__, c->h2->id);
     }
     else
     {
-        c->client_timer = 0;
         //if (conf->PrintDebugMsg)
             print_err(c, "<%s:%d> frame type: %s, id=%d \n", __func__, __LINE__, get_str_frame_type(c->h2->type), c->h2->id);
     }
@@ -1177,7 +1194,7 @@ int EventHandlerClass::send_frames_(Connect *c)
         if (resp == NULL)
             return 0;
 
-        if (resp->send_rst_stream)
+        if (resp->set_rst_stream)
         {
             return send_frame_rststream(c, resp);
         }
@@ -1259,6 +1276,8 @@ int EventHandlerClass::send_frame_headers(Connect *c, Stream *resp)
             return ERR_TRY_AGAIN;
 
         resp->send_headers = true;
+        if (resp->headers.get_byte(4) & FLAG_END_STREAM)
+            resp->send_flag_end_stream = true;
         if ((resp->headers.get_byte(4) & FLAG_END_STREAM) || resp->recv_rst_stream)
         {
             if (conf->PrintDebugMsg)
@@ -1280,7 +1299,7 @@ int EventHandlerClass::send_frame_headers(Connect *c, Stream *resp)
             }
 
             resp->headers.init();
-            if (resp->send_rst_stream)
+            if (resp->set_rst_stream)
                 return 0;
         }
 
@@ -1335,6 +1354,11 @@ int EventHandlerClass::send_frame_data(Connect *c, Stream *resp)
         c->h2->connect_window_size -= (resp->send_data.size() - 9);
     }
 
+    if (resp->send_data.get_byte(4) & FLAG_END_STREAM)
+    {
+        resp->send_flag_end_stream = true;
+    }
+
     if ((resp->send_data.get_byte(4) & FLAG_END_STREAM) || resp->recv_rst_stream)
     {
         if (conf->PrintDebugMsg)
@@ -1362,7 +1386,7 @@ int EventHandlerClass::send_frame_data(Connect *c, Stream *resp)
                         c->h2->connect_window_size, resp->stream_window_size, resp->id);
         }
         resp->send_data.init();
-        if (resp->send_rst_stream)
+        if (resp->set_rst_stream)
             return 0;
     }
 

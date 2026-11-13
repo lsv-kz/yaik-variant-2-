@@ -725,7 +725,7 @@ int parse_range(const char *s, long long file_size, long long *offset, long long
     return 1;
 }
 //======================================================================
-static void set_error(Stream *resp, int err)
+static void set_error_message(Stream *resp, int err)
 {
     const char *status = http2_status_resonse(err);
     if (status == NULL)
@@ -739,6 +739,8 @@ static void set_error(Stream *resp, int err)
     add_header(resp->headers, 8, status);
     add_header(resp->headers, 54, conf->ServerSoftware.c_str());
     add_header(resp->headers, 33, get_time().c_str());
+    if (err == RS405)
+        add_header(resp->headers, 33, "GET, HEAD");
     add_header(resp->headers, 31, "text/plain");
     resp->create_headers = true;
 
@@ -759,7 +761,7 @@ void set_error_message(Connect *c, Stream *resp, int err)
         if ((c->h2->try_again == true) && resp->headers.size())
             set_rst_stream(c, resp, CANCEL);
         else
-            set_error(resp, err);
+            set_error_message(resp, err);
     }
 }
 //======================================================================

@@ -197,10 +197,9 @@ static int scgi_create_params(Connect *c, Stream *resp)
     return 0;
 }
 //======================================================================
-int EventHandlerClass::scgi_worker(Connect* c, Stream *resp, int cgi_ind_poll)
+int EventHandlerClass::scgi_send_params(Connect* c, Stream *resp, int cgi_ind_poll)
 {
     int revents = poll_fd[cgi_ind_poll].revents;
-    int events = poll_fd[cgi_ind_poll].revents;
     if (resp->cgi_status == SCGI_PARAMS)
     {
         if (revents == POLLOUT)
@@ -235,7 +234,7 @@ int EventHandlerClass::scgi_worker(Connect* c, Stream *resp, int cgi_ind_poll)
         }
         else
         {
-            print_err(resp, "<%s:%d> Error 0x%02X(0x%02X)\n", __func__, __LINE__, revents, events);
+            print_err(resp, "<%s:%d> Error 0x%02X\n", __func__, __LINE__, revents);
             return -RS502;
         }
     }

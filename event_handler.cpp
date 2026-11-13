@@ -2,10 +2,7 @@
 
 using namespace std;
 //======================================================================
-void cgi_worker(Connect *con, Stream *resp, struct pollfd*);
-
 static EventHandlerClass event_handler_cl;
-
 static bool close_waiting_conn;
 //======================================================================
 EventHandlerClass::~EventHandlerClass()
@@ -292,19 +289,8 @@ int EventHandlerClass::http2_cgi_set(Connect *c)
 //======================================================================
 void EventHandlerClass::http2_cgi_poll(Connect *c, int cgi_poll_ind)
 {
-    int fd = poll_fd[cgi_poll_ind].fd;
     int revents = poll_fd[cgi_poll_ind].revents;
     Stream *resp = cgi_array[cgi_poll_ind];
-
-    if ((fd != resp->cgi.to_script) && (fd != resp->cgi.from_script) && (fd != resp->cgi.fd))
-    {
-        //if (conf->PrintDebugMsg)
-        {
-            print_err(resp, "<%s:%d> revents=0x%02X, (fd(%d) != cgi.fd(%d/%d/%d)), cgi.end=%d, id=%d \n", __func__, __LINE__,
-                revents, fd, resp->cgi.to_script, resp->cgi.from_script, resp->cgi.fd, resp->cgi.end, resp->id);
-        }
-        return;
-    }
 
     if (revents)
     {
@@ -320,7 +306,7 @@ void EventHandlerClass::http2_cgi_poll(Connect *c, int cgi_poll_ind)
         {
             if (resp->cgi_status == SCGI_PARAMS)
             {
-                if (scgi_worker(c, resp, cgi_poll_ind) < 0)
+                if (scgi_send_params(c, resp, cgi_poll_ind) < 0)
                     set_error_message(c, resp, RS502);
             }
             else
@@ -464,30 +450,31 @@ int EventHandlerClass::http1_cgi_set(Connect *c)
     return 0;
 }
 //======================================================================
-void EventHandlerClass::http1_cgi_poll(Connect *c, int poll_ind)
+void EventHandlerClass::http1_cgi_poll(Connect *c, int cgi_poll_ind)
 {
-    if (poll_fd[poll_ind].revents)
+    int revents = poll_fd[cgi_poll_ind].revents;
+    if (revents)
     {
         if ((c->h1->resp.cgi_type == CGI) || (c->h1->resp.cgi_type == PHPCGI))
         {
-            cgi_worker(c, &c->h1->resp, poll_ind);
+            cgi_worker(c, &c->h1->resp, cgi_poll_ind);
         }
         else if (c->h1->resp.cgi_type == SCGI)
         {
             if (c->h1->resp.cgi_status == SCGI_PARAMS)
             {
-                if (scgi_worker(c, &c->h1->resp, poll_ind) < 0)
+                if (scgi_send_params(c, &c->h1->resp, cgi_poll_ind) < 0)
                 {
                     c->err = -RS502;
                     http1_end_request(c);
                 }
             }
             else
-                cgi_worker(c, &c->h1->resp, poll_ind);
+                cgi_worker(c, &c->h1->resp, cgi_poll_ind);
         }
         else if ((c->h1->resp.cgi_type == PHPFPM) || (c->h1->resp.cgi_type == FASTCGI))
         {
-            fcgi_worker(c, &c->h1->resp, poll_ind);
+            fcgi_worker(c, &c->h1->resp, cgi_poll_ind);
         }
         else
         {
@@ -573,7 +560,7 @@ void EventHandlerClass::http1_set_poll(Connect *c)
                 }
                 else if ((c->h1->resp.post_content_len > 0) &&
                          (c->h1->resp.httpMethod == M_POST) &&
-                         (c->h1->resp.post_data.size() == 0)
+                         (c->h1->resp.post_data.size() <= 32768)
                 )
                 {
                     int ret = read_post_data(c);
@@ -771,7 +758,7 @@ void EventHandlerClass::http2_set_poll(Connect *c)
                 if (resp->frame_win_update.size() ||
                     (resp->cgi.window_size < 16384) ||
                     resp->headers.size() ||
-                    resp->send_rst_stream ||
+                    resp->set_rst_stream ||
                     resp->cgi.end
                 )
                 {

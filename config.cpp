@@ -553,7 +553,7 @@ static int read_conf_file(FILE *fconf)
                 }
             }
             else if ((!strcmp(s1, "ClientMaxBodySize")) && is_number(s2))
-                c.ClientMaxBodySize = atoi(s2);
+                c.ClientMaxBodySize = atoll(s2);
             else if (!strcmp(s1, "User"))
                 c.user = s2;
             else if (!strcmp(s1, "Group"))

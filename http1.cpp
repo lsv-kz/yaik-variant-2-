@@ -162,6 +162,13 @@ static int set_response(Connect *c)
 
     if (S_ISDIR(st.st_mode))
     {
+        if (c->h1->resp.httpMethod == M_POST)
+        {
+            c->h1->resp.resp_status = RS405;
+            c->h1->hdrs.strcpy("Allow: GET, HEAD\r\n");
+            return send_message(c, "");
+        }
+
         if (c->h1->resp.clean_decode_path[strlen(c->h1->resp.clean_decode_path) - 1] != '/')
         {
             c->h1->resp.resp_status = RS301;
@@ -187,6 +194,13 @@ static int set_response(Connect *c)
         return 0;
     }
     //--------------------- send file ----------------------------------
+    if (c->h1->resp.httpMethod == M_POST)
+    {
+        c->h1->resp.resp_status = RS405;
+        c->h1->hdrs.strcpy("Allow: GET, HEAD\r\n");
+        return send_message(c, "");
+    }
+
     c->h1->resp.source_data = FROM_FILE;
     c->h1->resp.file_size = file_size(path.c_str());
     c->h1->resp.resp_content_type = content_type(path.c_str());
@@ -704,7 +718,12 @@ static int parse_header(Connect *c, const char *s)
     }
     else if (strstr_case(s, "host:"))
     {
-        c->h1->resp.host = s + i;
+        char host[1024], *p;
+        snprintf(host, sizeof(host), "%s", s + i);
+        p = strchr(host, ':');
+        if (p)
+            *p = 0;
+        c->h1->resp.host = host;
     }
     else if (strstr_case(s, "range:"))
     {
@@ -996,7 +1015,7 @@ int read_post_data(Connect *c)
         return -1;
     }
 
-    char buf[16384];
+    char buf[32768];
     int len = sizeof(buf);
     int ret = read_from_client(c, buf, len);
     if (ret <= 0)
@@ -1004,6 +1023,7 @@ int read_post_data(Connect *c)
         return ret;
     }
 
+    c->client_timer = 0;
     c->h1->resp.post_content_len -= ret;
     if (c->h1->resp.resp_status == RS413)
     {
@@ -1050,7 +1070,9 @@ const char *http1_status_response(int st)
         case RS301:
             return "301 Moved Permanently";
         case RS302:
-            return "302 Moved Temporarily";
+            return "302 Found";
+        case RS307:
+            return "307 Temporary Redirect";
         case RS400:
             return "400 Bad Request";
         case RS401:
