@@ -134,11 +134,11 @@ void print_err(Connect *con, const char *format, ...)
     str.ncpy("[", 1);
     str.logtimecat();
     str.ncat("] - [", 5);
-    str.cat_int(con->numConn);
+    str.intcat(con->numConn);
     if (con->Protocol == P_HTTP1)
     {
         str.ncat("/", 1);
-        str.cat_int(con->numReq);
+        str.intcat(con->numReq);
     }
 
     str.ncat("] ", 2);
@@ -192,9 +192,9 @@ void print_err(Stream *resp, const char *format, ...)
     str.ncpy("[", 1);
     str.logtimecat();
     str.ncat("] - [", 5);
-    str.cat_int(resp->numConn);
+    str.intcat(resp->numConn);
     str.ncat("/", 1);
-    str.cat_int(resp->numReq);
+    str.intcat(resp->numReq);
     str.ncat("] ", 2);
     str.strcat(buf);
     if (n >= (int)sizeof(buf))
@@ -233,9 +233,9 @@ void print_log(Connect *c, Stream *resp)
         return;
     }
 
-    str.cpy_int(resp->numConn);
+    str.intcpy(resp->numConn);
     str.ncat("/", 1);
-    str.cat_int(resp->numReq);
+    str.intcat(resp->numReq);
     str.strcat(" - ");
     str.strcat(c->remoteAddr);
     str.ncat(" > ", 3);
@@ -262,9 +262,9 @@ void print_log(Connect *c, Stream *resp)
     str.strcat(" HTTP/2\" ");
     if (resp->resp_status)
     {
-        str.cat_int(resp->resp_status);
+        str.intcat(resp->resp_status);
         str.ncat(" ", 1);
-        str.cat_int(resp->send_bytes);
+        str.intcat(resp->send_bytes);
     }
 
     str.ncat(" \"", 2);
@@ -278,7 +278,7 @@ void print_log(Connect *c, Stream *resp)
     else
         str.ncat("-", 1);
     str.ncat("\" - id=", 7);
-    str.cat_int(resp->id);
+    str.intcat(resp->id);
     str.ncat(" \n", 2);
 
 mtxLog.lock();
@@ -307,9 +307,9 @@ void print_log(Connect *c)
         return;
     }
 
-    str.cpy_int(c->numConn);
+    str.intcpy(c->numConn);
     str.ncat("/", 1);
-    str.cat_int(c->numReq);
+    str.intcat(c->numReq);
     str.strcat(" - ");
     str.strcat(c->remoteAddr);
     str.ncat(" > ", 3);
@@ -328,9 +328,9 @@ void print_log(Connect *c)
     }
 
     str.strcat(" HTTP/1.1\" ");
-    str.cat_int(c->h1->resp.resp_status);
+    str.intcat(c->h1->resp.resp_status);
     str.ncat(" ", 1);
-    str.cat_int(c->h1->resp.send_bytes);
+    str.intcat(c->h1->resp.send_bytes);
     str.ncat(" \"", 2);
     if (c->h1->resp.referer.size())
         str.ncat(c->h1->resp.referer.c_str(), c->h1->resp.referer.size());

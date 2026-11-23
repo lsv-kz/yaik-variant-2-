@@ -2,7 +2,7 @@
 
 using namespace std;
 
-const char proto_alpn[] = { 2, 'h', '2', 8, 'h', 't', 't', 'p', '/', '1', '.', '1' };
+const unsigned char proto_alpn[] = { 2, 'h', '2', 8, 'h', 't', 't', 'p', '/', '1', '.', '1' };
 //======================================================================
 void init_openssl()
 {
@@ -17,29 +17,19 @@ int alpn_select_proto_cb(SSL *ssl, const unsigned char **out, unsigned char *out
                                 const unsigned char *in, unsigned int inlen, void *arg)
 {
     if (conf->PrintDebugMsg)
-        hex_print_stderr("client", __LINE__, in, inlen);
-    unsigned int proto_alpn_len = sizeof(proto_alpn);
-
-    if (conf->PrintDebugMsg)
-        hex_print_stderr("server", __LINE__, proto_alpn, proto_alpn_len);
-
-    for ( unsigned int i = 0; i < proto_alpn_len; i += (unsigned int)(proto_alpn[i] + 1))
     {
-        for ( unsigned int j = 0; j < inlen; j += (unsigned int)(in[j] + 1))
-        {
-            if (in[j] != proto_alpn[i])
-                continue;
-            if (memcmp(&in[j + 1], &proto_alpn[i + 1], in[j]) == 0)
-            {
-                *out = (unsigned char *)&in[j + 1];
-                *outlen = in[j];
-                //hex_print_stderr(__func__, __LINE__, &proto_alpn[i], in[j] + 1);
-                return SSL_TLSEXT_ERR_OK;
-            }
-        }
+        hex_print_stderr("client", __LINE__, in, inlen);
+        hex_print_stderr("server", __LINE__, proto_alpn, sizeof(proto_alpn));
     }
 
-    return SSL_TLSEXT_ERR_NOACK;
+    int status = SSL_select_next_proto((unsigned char **)out, outlen,
+                                       proto_alpn, sizeof(proto_alpn),
+                                       in, inlen);
+
+    if (status != OPENSSL_NPN_NEGOTIATED)
+        return SSL_TLSEXT_ERR_ALERT_FATAL;
+
+    return SSL_TLSEXT_ERR_OK;
 }
 //======================================================================
 int sni_callback(SSL *ssl, int *al, void *arg)

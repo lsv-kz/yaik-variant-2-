@@ -5,38 +5,15 @@
 #include <cstring>
 #include <sys/time.h>
 
-extern const unsigned int array_reserve;
+const unsigned int array_reserve = 32;
 //======================================================================
 class BytesArray
 {
-    char int_buf[21];
     char *buf;
     unsigned int buf_size;
     unsigned int buf_len;
-    int offset;
+    unsigned int offset;
     int err;
-    //------------------------------------------------------------------
-    char *ll_to_string(long long ll)
-    {
-        if (err)
-            return NULL;
-        int cnt = 20, minus = (ll < 0) ? 1 : 0;
-        const char *get_char = "9876543210123456789";
-    
-        int_buf[cnt] = 0;
-        while (cnt > 0)
-        {
-            int_buf[--cnt] = get_char[9 + ll % 10];
-            ll /= 10;
-            if (ll == 0)
-                break;
-        }
-    
-        if ((minus) && (cnt > 0))
-            int_buf[--cnt] = '-';
-    
-        return int_buf + cnt;
-    }
     //------------------------------------------------------------------
     BytesArray(const BytesArray&);
     BytesArray& operator=(const BytesArray&);
@@ -69,12 +46,12 @@ public:
     //------------------------------------------------------------------
     int reserve(unsigned int new_size)
     {
-        if (err)
+        if ((err) || (new_size == 0))
             return -1;
-        if ((new_size <= buf_size) || (new_size == 0))
+        if (new_size < buf_size)
             return buf_size;
         new_size += array_reserve;
-        char *new_ptr = new(std::nothrow) char [new_size + 1];
+        char *new_ptr = new(std::nothrow) char [new_size];
         if (new_ptr == NULL)
         {
             fprintf(stderr, "<%s:%d> Error new char [%d]\n", __func__, __LINE__, new_size);
@@ -85,7 +62,7 @@ public:
         if (buf)
         {
             if (buf_len > 0)
-                memcpy(new_ptr, buf, buf_len + 1);
+                memcpy(new_ptr, buf, buf_len);
             delete [] buf;
         }
 
@@ -106,9 +83,10 @@ public:
         if ((b == NULL) || (len == 0))
             return 0;
 
-        if (len > buf_size)
+        unsigned int new_size = len + 1;
+        if (new_size >= buf_size)
         {
-            if (reserve(len))
+            if (reserve(new_size))
                 return -1;
         }
 
@@ -128,9 +106,10 @@ public:
         if ((b == NULL) || (len == 0))
             return 0;
 
-        if ((buf_len + len) > buf_size)
+        unsigned int new_size = buf_len + len + 1;
+        if (new_size >= buf_size)
         {
-            if (reserve(buf_len + len))
+            if (reserve(new_size))
                 return -1;
         }
 
@@ -143,9 +122,10 @@ public:
     {
         if (err)
             return -1;
-        if ((buf_len + 1) > buf_size)
+        unsigned int new_size = buf_len + 2;
+        if (new_size >= buf_size)
         {
-            if (reserve(buf_len + 1))
+            if (reserve(new_size))
                 return -1;
         }
 
@@ -154,9 +134,49 @@ public:
         return 0;
     }
     //------------------------------------------------------------------
-    int cpy_int(long long ll) { return strcpy(ll_to_string(ll)); }
+    int intcpy(long long ll)
+    {
+        if (err)
+            return -1;
+        char int_buf[32];
+        int cnt = 20, minus = (ll < 0) ? 1 : 0;
+        const char *get_char = "9876543210123456789";
+
+        int_buf[cnt] = 0;
+        while (cnt > 0)
+        {
+            int_buf[--cnt] = get_char[9 + ll % 10];
+            ll /= 10;
+            if (ll == 0)
+                break;
+        }
+
+        if ((minus) && (cnt > 0))
+            int_buf[--cnt] = '-';
+        return ncpy(int_buf + cnt, 20 - cnt);
+    }
     //------------------------------------------------------------------
-    int cat_int(long long ll) { return strcat(ll_to_string(ll)); }
+    int intcat(long long ll)
+    {
+        if (err)
+            return -1;
+        char int_buf[32];
+        int cnt = 20, minus = (ll < 0) ? 1 : 0;
+        const char *get_char = "9876543210123456789";
+
+        int_buf[cnt] = 0;
+        while (cnt > 0)
+        {
+            int_buf[--cnt] = get_char[9 + ll % 10];
+            ll /= 10;
+            if (ll == 0)
+                break;
+        }
+
+        if ((minus) && (cnt > 0))
+            int_buf[--cnt] = '-';
+        return ncat(int_buf + cnt, 20 - cnt);
+    }
     //------------------------------------------------------------------
     int strcpy(const char *s)
     {
@@ -259,9 +279,9 @@ public:
         }
     }
     //------------------------------------------------------------------
-    unsigned int size() { return buf_len; }
-    unsigned int capacity() { return buf_size; }
-    unsigned int size_remain() { return buf_len - offset; }
+    size_t size() { return buf_len; }
+    size_t capacity() { return buf_size; }
+    size_t size_remain() { return buf_len - offset; }
     unsigned int get_offset() { return offset; }
     int error() { return err; }
 
@@ -269,6 +289,7 @@ public:
     {
         if ((offset + n) > buf_len)
         {
+            offset = buf_len;
             fprintf(stderr, "<%s:%d> Error new offset=%u, buf_len=%u\n", __func__, __LINE__, offset + n, buf_len);
             return -1;
         }

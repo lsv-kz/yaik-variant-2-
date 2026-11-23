@@ -168,7 +168,7 @@ static void create_index_html(Connect *c, vector<string>& list, int num_files, c
             html->strcat("\" width=\"100\"></a>");
             html->strcat((*it).c_str());
             html->strcat("</td><td align=\"right\">");
-            html->cat_int(st.st_size);
+            html->intcat(st.st_size);
             html->strcat(" bytes</td></tr>\r\n");
         }
         else if (isaudio((*it).c_str()) && conf->ShowMediaFiles)
@@ -180,7 +180,7 @@ static void create_index_html(Connect *c, vector<string>& list, int num_files, c
             html->strcat("\">");
             html->strcat((*it).c_str());
             html->strcat("</a></td><td align=\"right\">");
-            html->cat_int(st.st_size);
+            html->intcat(st.st_size);
             html->strcat(" bytes</td></tr>\r\n");
         }
         else if (isvideo((*it).c_str()) && conf->ShowMediaFiles)
@@ -193,7 +193,7 @@ static void create_index_html(Connect *c, vector<string>& list, int num_files, c
             html->strcat("\">");
             html->strcat((*it).c_str());
             html->strcat("</a></td><td align=\"right\">");
-            html->cat_int(st.st_size);
+            html->intcat(st.st_size);
             html->strcat(" bytes</td></tr>\r\n");
         }
         else
@@ -203,7 +203,7 @@ static void create_index_html(Connect *c, vector<string>& list, int num_files, c
             html->strcat("\">");
             html->strcat((*it).c_str());
             html->strcat("</a></td><td align=\"right\">");
-            html->cat_int(st.st_size);
+            html->intcat(st.st_size);
             html->strcat(" bytes</td></tr>\r\n");
         }
     }

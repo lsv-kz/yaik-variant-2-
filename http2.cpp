@@ -188,8 +188,8 @@ void set_header_frame_data(Stream *resp, int len, int flag)
 static int set_frame_data(Connect *c, Stream *resp)
 {
     resp->send_data.init();
-    long data_len = 0;
-    long min_window_size = (c->h2->connect_window_size > resp->stream_window_size) ? resp->stream_window_size : c->h2->connect_window_size;
+    unsigned int data_len = 0;
+    unsigned int min_window_size = (c->h2->connect_window_size > resp->stream_window_size) ? resp->stream_window_size : c->h2->connect_window_size;
     if (min_window_size <= 0)
     {
         print_err(resp, "<%s:%d> !!! connect_window_size=%ld, stream_window_size=%ld, id=%d \n", __func__, __LINE__,

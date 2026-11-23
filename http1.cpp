@@ -861,7 +861,7 @@ int create_response_headers(Connect *c)
                 if (c->h1->resp.resp_content_len >= 0)
                 {
                     c->h1->resp.headers.strcat("Content-Length: ");
-                    c->h1->resp.headers.cat_int(c->h1->resp.resp_content_len);
+                    c->h1->resp.headers.intcat(c->h1->resp.resp_content_len);
                     c->h1->resp.headers.strcat("\r\n");
                 }
             }
@@ -878,15 +878,15 @@ int create_response_headers(Connect *c)
                 }
 
                 c->h1->resp.headers.strcat("Content-Length: ");
-                c->h1->resp.headers.cat_int(c->h1->resp.resp_content_len);
+                c->h1->resp.headers.intcat(c->h1->resp.resp_content_len);
                 c->h1->resp.headers.strcat("\r\n");
 
                 c->h1->resp.headers.strcat("Content-Range: bytes ");
-                c->h1->resp.headers.cat_int(c->h1->resp.offset);
+                c->h1->resp.headers.intcat(c->h1->resp.offset);
                 c->h1->resp.headers.strcat("-");
-                c->h1->resp.headers.cat_int(c->h1->resp.offset + c->h1->resp.resp_content_len - 1);
+                c->h1->resp.headers.intcat(c->h1->resp.offset + c->h1->resp.resp_content_len - 1);
                 c->h1->resp.headers.strcat("/");
-                c->h1->resp.headers.cat_int(c->h1->resp.file_size);
+                c->h1->resp.headers.intcat(c->h1->resp.file_size);
                 c->h1->resp.headers.strcat("\r\n");
 
                 c->h1->resp.headers.strcat("Accept-Ranges: bytes\r\n");
@@ -903,7 +903,7 @@ int create_response_headers(Connect *c)
                 if (c->h1->resp.resp_content_len >= 0)
                 {
                     c->h1->resp.headers.strcat("Content-Length: ");
-                    c->h1->resp.headers.cat_int(c->h1->resp.resp_content_len);
+                    c->h1->resp.headers.intcat(c->h1->resp.resp_content_len);
                     c->h1->resp.headers.strcat("\r\n");
 
                     c->h1->resp.headers.strcat("Accept-Ranges: bytes\r\n");
@@ -921,12 +921,12 @@ int create_response_headers(Connect *c)
                 if (c->h1->resp.resp_content_len)
                 {
                     c->h1->resp.headers.strcat("Content-Length: ");
-                    c->h1->resp.headers.cat_int(c->h1->resp.resp_content_len);
+                    c->h1->resp.headers.intcat(c->h1->resp.resp_content_len);
                     c->h1->resp.headers.strcat("\r\n");
                 }
 
                 c->h1->resp.headers.strcat("Content-Range: bytes */");
-                c->h1->resp.headers.cat_int(c->h1->resp.file_size);
+                c->h1->resp.headers.intcat(c->h1->resp.file_size);
                 c->h1->resp.headers.strcat("\r\n");
             }
         }
