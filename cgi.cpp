@@ -63,7 +63,8 @@ int cgi_set_size_chunk(BytesArray *ba)
     if (size != 0)
         return -1;
 
-    ba->inc_offset(i);
+    if (ba->inc_offset(i) < 0)
+        return -1;
     ba->ncat("\r\n", 2);
 
     return 0;
@@ -323,7 +324,9 @@ int EventHandlerClass::cgi_stdin(Stream *resp, int fd)
     }
 
     resp->cgi.timer = 0;
-    resp->post_data.inc_offset(ret);
+    if (resp->post_data.inc_offset(ret) < 0)
+        return -1;
+
     if (resp->post_data.size_remain() == 0)
     {
         resp->post_data.init();
@@ -548,7 +551,9 @@ int cgi_parse_headers(Connect* c, Stream *resp, bool lower_case)
                     if (ch == '\n') // empty line
                     {
                         name[name_len] = 0;
-                        resp->buf.inc_offset(i);
+                        if (resp->buf.inc_offset(i) < 0)
+                            return -1;
+
                         if (resp->buf.size_remain() == 0)
                             resp->buf.init();
                         return 1;
@@ -570,7 +575,9 @@ int cgi_parse_headers(Connect* c, Stream *resp, bool lower_case)
                     return -1;
                 }
 
-                resp->buf.inc_offset(i);
+                if (resp->buf.inc_offset(i) < 0)
+                    return -1;
+
                 if (resp->buf.size_remain() == 0)
                     resp->buf.init();
                 return 1;
@@ -640,7 +647,9 @@ int cgi_parse_headers(Connect* c, Stream *resp, bool lower_case)
                     }
                 }
                 
-                resp->buf.inc_offset(i);
+                if (resp->buf.inc_offset(i) < 0)
+                    return -1;
+
                 size = resp->buf.size_remain();
                 if (resp->buf.size_remain() == 0)
                     resp->buf.init();

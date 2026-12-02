@@ -46,7 +46,7 @@ public:
     //------------------------------------------------------------------
     int reserve(unsigned int new_size)
     {
-        if ((err) || (new_size == 0))
+        if (err)
             return -1;
         if (new_size < buf_size)
             return buf_size;
@@ -84,14 +84,17 @@ public:
             return 0;
 
         unsigned int new_size = len + 1;
-        if (new_size >= buf_size)
+        if (new_size > buf_size)
         {
             if (reserve(new_size))
                 return -1;
         }
 
-        memcpy(buf, b, len);
-        buf_len = len;
+        if (buf)
+        {
+            memcpy(buf, b, len);
+            buf_len = len;
+        }
         return 0;
     }
     //------------------------------------------------------------------
@@ -107,14 +110,17 @@ public:
             return 0;
 
         unsigned int new_size = buf_len + len + 1;
-        if (new_size >= buf_size)
+        if (new_size > buf_size)
         {
             if (reserve(new_size))
                 return -1;
         }
 
-        memcpy(buf + buf_len, b, len);
-        buf_len += len;
+        if (buf)
+        {
+            memcpy(buf + buf_len, b, len);
+            buf_len += len;
+        }
         return 0;
     }
     //------------------------------------------------------------------
@@ -123,7 +129,7 @@ public:
         if (err)
             return -1;
         unsigned int new_size = buf_len + 2;
-        if (new_size >= buf_size)
+        if (new_size > buf_size)
         {
             if (reserve(new_size))
                 return -1;
@@ -211,7 +217,7 @@ public:
         struct tm t;
         char s[40];
         time_t now = time(NULL);
-    
+
         gmtime_r(&now, &t);
         unsigned int len = strftime(s, sizeof(s), "%a, %d %b %Y %H:%M:%S %Z", &t);
         ncat(s, len);
@@ -224,7 +230,7 @@ public:
         struct tm t;
         char s[40];
         time_t now = time(NULL);
-    
+
         localtime_r(&now, &t);
         unsigned int len = strftime(s, sizeof(s), "%d/%b/%Y:%H:%M:%S %Z", &t);
         ncat(s, len);

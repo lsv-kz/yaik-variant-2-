@@ -277,7 +277,8 @@ int EventHandlerClass::fcgi_worker_(Connect* c, Stream *resp, int cgi_ind_poll)
             }
 
             resp->cgi.timer = 0;
-            resp->send_data.inc_offset(ret);
+            if (resp->send_data.inc_offset(ret) < 0)
+                return RS500;
             if (resp->send_data.size_remain() == 0)
             {
                 resp->send_data.init();
@@ -316,7 +317,8 @@ int EventHandlerClass::fcgi_worker_(Connect* c, Stream *resp, int cgi_ind_poll)
         }
 
         resp->cgi.timer = 0;
-        resp->post_data.inc_offset(ret);
+        if (resp->post_data.inc_offset(ret) < 0)
+            return RS500;
         if (resp->post_data.size_remain() == 0)
         {
             resp->post_data.init();

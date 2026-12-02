@@ -219,7 +219,8 @@ static int set_frame_data(Connect *c, Stream *resp)
 
             set_header_frame_data(resp, data_len, 0);
             resp->send_data.ncat(resp->buf.ptr_remain(), data_len);
-            resp->buf.inc_offset(data_len);
+            if (resp->buf.inc_offset(data_len) < 0)
+                return -1;
             if (resp->buf.size_remain() == 0)
                 resp->buf.init();
         }
@@ -287,7 +288,8 @@ static int set_frame_data(Connect *c, Stream *resp)
                 flag = FLAG_END_STREAM;
             set_header_frame_data(resp, data_len, flag);
             resp->send_data.ncat(resp->buf.ptr_remain(), data_len);
-            resp->buf.inc_offset(data_len);
+            if (resp->buf.inc_offset(data_len) < 0)
+                return -1;
         }
     }
 
@@ -1271,7 +1273,8 @@ int EventHandlerClass::send_frame_headers(Connect *c, Stream *resp)
         if (conf->PrintDebugMsg)
             c->h2->parse(resp, &resp->headers, false);
         c->client_timer = 0;
-        resp->headers.inc_offset(ret);
+        if (resp->headers.inc_offset(ret) < 0)
+            return -1;
         if (resp->headers.size_remain())
             return ERR_TRY_AGAIN;
 
@@ -1344,7 +1347,8 @@ int EventHandlerClass::send_frame_data(Connect *c, Stream *resp)
     if (conf->PrintDebugMsg)
         hex_print_stderr(__func__, __LINE__, resp->send_data.ptr_remain(), resp->send_data.size_remain());
     c->client_timer = 0;
-    resp->send_data.inc_offset(ret);
+    if (resp->send_data.inc_offset(ret) < 0)
+        return -1;
     if (resp->send_data.size_remain())
         return ERR_TRY_AGAIN;
     else
@@ -1414,7 +1418,8 @@ int EventHandlerClass::send_frame_settings(Connect *c)
         hex_print_stderr(__func__, __LINE__, c->h2->settings.ptr(), c->h2->settings.size());
 
     c->client_timer = 0;
-    c->h2->settings.inc_offset(ret);
+    if (c->h2->settings.inc_offset(ret) < 0)
+        return -1;
     if (c->h2->settings.size_remain())
         return ERR_TRY_AGAIN;
     if (c->h2->settings.get_byte(4) == 1)
@@ -1454,7 +1459,8 @@ int EventHandlerClass::send_frame_ping(Connect *c)
 
     if (conf->PrintDebugMsg)
         hex_print_stderr(__func__, __LINE__, c->h2->ping.ptr_remain(), c->h2->ping.size_remain());
-    c->h2->ping.inc_offset(ret);
+    if (c->h2->ping.inc_offset(ret) < 0)
+        return -1;
     if (c->h2->ping.size_remain())
         return ERR_TRY_AGAIN;
     c->h2->ping.init();
@@ -1481,7 +1487,12 @@ int EventHandlerClass::send_frame_goawey(Connect *c)
     if (conf->PrintDebugMsg)
         hex_print_stderr(__func__, __LINE__, c->h2->goaway.ptr_remain(), c->h2->goaway.size_remain());
     c->client_timer = 0;
-    c->h2->goaway.inc_offset(ret);
+    if (c->h2->goaway.inc_offset(ret) < 0)
+    {
+        c->h2->goaway.init();
+        return -1;
+    }
+
     if (c->h2->goaway.size_remain())
         return ERR_TRY_AGAIN;
     c->h2->goaway.init();
@@ -1513,7 +1524,8 @@ int EventHandlerClass::send_frame_rststream(Connect *c, Stream *resp)
     if (conf->PrintDebugMsg)
         hex_print_stderr(__func__, __LINE__, resp->rst_stream.ptr_remain(), resp->rst_stream.size_remain());
     c->client_timer = 0;
-    resp->rst_stream.inc_offset(ret);
+    if (resp->rst_stream.inc_offset(ret) < 0)
+        return -1;
     if (resp->rst_stream.size_remain())
         return ERR_TRY_AGAIN;
     resp->referer = "send frame RST_STREAM";
@@ -1539,7 +1551,8 @@ int EventHandlerClass::send_window_update(Connect *c)
     }
 
     c->client_timer = 0;
-    c->h2->frame_win_update.inc_offset(ret);
+    if (c->h2->frame_win_update.inc_offset(ret) < 0)
+        return -1;
     if (c->h2->frame_win_update.size_remain())
         return ERR_TRY_AGAIN;
     c->h2->cgi_window_size += c->h2->cgi_window_update;
@@ -1566,7 +1579,8 @@ int EventHandlerClass::send_window_update(Connect *c, Stream *resp)
     }
 
     c->client_timer = 0;
-    resp->frame_win_update.inc_offset(ret);
+    if (resp->frame_win_update.inc_offset(ret) < 0)
+        return -1;
     if (resp->frame_win_update.size_remain())
         return ERR_TRY_AGAIN;
     resp->cgi.window_size += resp->cgi.window_update;

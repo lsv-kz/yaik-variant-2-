@@ -19,7 +19,8 @@ static int scgi_set_size_data(BytesArray *ba)
         return -1;
 
     ba->ncat(",", 1);
-    ba->inc_offset(i);
+    if (ba->inc_offset(i) < 0)
+        return -1;
 
     return 0;
 }
@@ -214,7 +215,8 @@ int EventHandlerClass::scgi_send_params(Connect* c, Stream *resp, int cgi_ind_po
             }
 
             resp->cgi.timer = 0;
-            resp->send_data.inc_offset(ret);
+            if (resp->send_data.inc_offset(ret) < 0)
+                return -RS500;
             if (resp->send_data.size_remain() == 0)
             {
                 resp->send_data.init();

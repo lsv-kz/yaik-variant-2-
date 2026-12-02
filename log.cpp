@@ -20,6 +20,12 @@ void create_logfile(const string& log_dir)
     strftime(buf, sizeof(buf), "%Y-%m-%d_%H-%M-%S", &tm1);
 
     BytesArray file_name;
+    if (file_name.reserve(64) < 0)
+    {
+        fprintf(stderr, "<%s:%d> Error BytesArray.reserve()\n", __func__, __LINE__);
+        return;
+    }
+
     file_name.ncpy(log_dir.c_str(), log_dir.size());
     file_name.ncat("/", 1);
     file_name.strcat(buf);
@@ -30,7 +36,7 @@ void create_logfile(const string& log_dir)
     flog = open(file_name.ptr(), O_CREAT | O_APPEND | O_WRONLY | O_CLOEXEC, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
     if (flog == -1)
     {
-        cerr << " Error create log: " << file_name.ptr() << "\n";
+        fprintf(stderr, "<%s:%d> Error create log: %s\n", __func__, __LINE__, file_name.ptr());
         exit(1);
     }
 }
@@ -46,6 +52,12 @@ void create_error_logfile(const string& log_dir)
     strftime(buf, sizeof(buf), "%Y-%m-%d_%H-%M-%S", &tm1);
 
     BytesArray file_name;
+    if (file_name.reserve(64) < 0)
+    {
+        fprintf(stderr, "<%s:%d> Error BytesArray.reserve()\n", __func__, __LINE__);
+        return;
+    }
+
     file_name.ncpy(log_dir.c_str(), log_dir.size());
     file_name.strcat("/error_");
     file_name.strcat(buf);
@@ -56,7 +68,7 @@ void create_error_logfile(const string& log_dir)
     flog_err = open(file_name.ptr(), O_CREAT | O_APPEND | O_WRONLY | O_CLOEXEC, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
     if (flog_err == -1)
     {
-        cerr << "  Error create log_err: " << file_name.ptr() << "\n";
+        fprintf(stderr, "<%s:%d> Error create log: %s\n", __func__, __LINE__, file_name.ptr());
         exit(1);
     }
 
@@ -78,10 +90,8 @@ void print_err(const char *format, ...)
     va_end(ap);
 
     BytesArray str;
-    str.reserve(330);
-    if (str.error())
+    if (str.reserve(330) < 0)
     {
-        fprintf(stderr, "<%s:%d> Error BytesArray.reserve()\n", __func__, __LINE__);
         return;
     }
 
@@ -124,10 +134,8 @@ void print_err(Connect *con, const char *format, ...)
     va_end(ap);
 
     BytesArray str;
-    str.reserve(1024);
-    if (str.error())
+    if (str.reserve(1024) < 0)
     {
-        fprintf(stderr, "<%s:%d> Error BytesArray.reserve()\n", __func__, __LINE__);
         return;
     }
 
@@ -171,7 +179,6 @@ void print_err(Stream *resp, const char *format, ...)
 {
     if (!resp)
     {
-        fprintf(stderr, "<%s:%d> !!! resp=NULL\n", __func__, __LINE__);
         return;
     }
 
@@ -182,10 +189,8 @@ void print_err(Stream *resp, const char *format, ...)
     va_end(ap);
 
     BytesArray str;
-    str.reserve(1024);
-    if (str.error())
+    if (str.reserve(1024) < 0)
     {
-        fprintf(stderr, "<%s:%d> Error BytesArray.reserve()\n", __func__, __LINE__);
         return;
     }
 
@@ -226,10 +231,8 @@ void print_log(Connect *c, Stream *resp)
     if (!c || !resp)
         return;
     BytesArray str;
-    str.reserve(1024);
-    if (str.error())
+    if (str.reserve(1024) < 0)
     {
-        fprintf(stderr, "<%s:%d> Error BytesArray.reserve()\n", __func__, __LINE__);
         return;
     }
 
@@ -300,10 +303,8 @@ void print_log(Connect *c)
     if (c->Protocol == P_HTTP2)
         return;
     BytesArray str;
-    str.reserve(1024);
-    if (str.error())
+    if (str.reserve(1024) < 0)
     {
-        fprintf(stderr, "<%s:%d> Error BytesArray.reserve()\n", __func__, __LINE__);
         return;
     }
 
